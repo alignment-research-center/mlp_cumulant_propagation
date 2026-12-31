@@ -180,11 +180,12 @@ class FactoredTensor:
 
     @flop_name('FactoredTensor3.contract_W')
     def contract_W(self, W: Float[Tensor, 'n_out n_in']) -> 'FactoredTensor':
+        assert W.shape[1] == self.n, f"W must have input dim matching self.n={self.n}, got {W.shape[1]}."
         new_factors = tuple(
             W @ factor for factor in self._factors
         )
         return FactoredTensor(
-            n=self.n,
+            n=W.shape[0],
             d=self.d,
             factors=new_factors,
             device=self.device,

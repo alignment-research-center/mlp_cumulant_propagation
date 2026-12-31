@@ -98,15 +98,17 @@ class FactoredTensor4:
                 torch.zeros((n, n, 0), device=device, dtype=dtype),
             )
         else:
+            f0 = factors[0].to(device=device, dtype=dtype)
+            f1 = factors[1].to(device=device, dtype=dtype)
+            assert f0.ndim == 3 and f1.ndim == 3, "FactoredTensor4 factors must be 3D tensors."
+            assert f0.shape[:2] == (n, n) and f1.shape[:2] == (n, n), (
+                f"FactoredTensor4 factor spatial dims must be ({n}, {n}), got {f0.shape[:2]} and {f1.shape[:2]}."
+            )
+            assert f0.shape[2] == f1.shape[2], "FactoredTensor4 factors must have matching rank."
             if assume_symmetric:
-                self._factors = (
-                    factors[0].to(device=device, dtype=dtype),
-                    factors[1].to(device=device, dtype=dtype),
-                )
+                self._factors = (f0, f1)
             else:
                 # Symmetrize first two indices of each factor for convenience
-                f0 = factors[0].to(device=device, dtype=dtype)
-                f1 = factors[1].to(device=device, dtype=dtype)
                 self._factors = (
                     (f0 + f0.transpose(0, 1)) / 2,
                     (f1 + f1.transpose(0, 1)) / 2,
@@ -214,12 +216,13 @@ class FactoredTensor4:
 
     @flop_name("FactoredTensor4.contract_W")
     def contract_W(self, W: Float[Tensor, "n_out n_in"]) -> 'FactoredTensor4':
+        assert W.shape[1] == self.n, f"W must have input dim matching self.n={self.n}, got {W.shape[1]}."
         A, B = self._factors
         einexpr = 'i1 j1 r, i2 i1, j2 j1 -> i2 j2 r'
         A_new = cached_einsum(A, W, W, einexpr)
         B_new = cached_einsum(B, W, W, einexpr)
         return FactoredTensor4(
-            self.n,
+            W.shape[0],
             (A_new, B_new),
             device=self.device,
             dtype=self.dtype,

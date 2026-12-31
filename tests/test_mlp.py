@@ -237,3 +237,8 @@ def test_crit_init_relu(q_star):
     W = net.Ws[1].weight
     assert W.var().item() == pytest.approx(2.0 / width, rel=0.1)
     assert net.Ws[1].bias is None
+
+
+def test_crit_init_abs():
+    net = MLP(input_dim=4, hidden_dim=6, output_dim=3, num_layers=3, nonlin="abs", init_kind="critical", q_star=1.0)
+    assert torch.allclose(torch.tensor(net.init_scale), torch.ones(3), atol=1e-5)

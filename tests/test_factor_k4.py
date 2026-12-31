@@ -144,3 +144,15 @@ def test_repeated_wick():
         computed_slice = FT.get_dslice(part)
         expected_slice = zero_repeated(diagslice(expected, part))
         assert torch.allclose(computed_slice, expected_slice)
+
+
+def test_contract_W_rectangular():
+    n_in, n_out, r = 6, 4, 3
+    A, B = torch.randn(n_in, n_in, r), torch.randn(n_in, n_in, r)
+    FT = FactoredTensor4(n_in, (A, B))
+    W = torch.randn(n_out, n_in)
+    FT_W = FT.contract_W(W)
+    assert FT_W.n == n_out
+    assert FT_W.repeated.n == n_out
+    assert FT_W.get_dslice((2, 2)).shape == (n_out, n_out)
+    assert torch.allclose(FT_W.to_tensor(), contract_W_basic(FT.to_tensor(), W))

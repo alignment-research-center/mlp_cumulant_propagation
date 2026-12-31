@@ -210,3 +210,36 @@ def test_gelu_wick_coefs():
 
                 assert torch.allclose(res.float(), exp.float()), \
                     f"gelu: mu={mu}, sigma={sigma}, k={k}, p={p}: got {res.item():.6f}, expected {exp.item():.6f}"
+
+
+def test_sgn_wick_coef_even_p_shape_and_dtype():
+    for dtype in (torch.float32, torch.float64):
+        mean = torch.zeros(5, dtype=dtype)
+        var = torch.ones(5, dtype=dtype)
+        out0 = sgn_wick_coef(mean, var, k=0, p=2)
+        out1 = sgn_wick_coef(mean, var, k=1, p=2)
+        assert out0.shape == (5,) and out0.dtype == dtype
+        assert out1.shape == (5,) and out1.dtype == dtype
+        assert torch.allclose(out0, torch.ones(5, dtype=dtype))
+        assert torch.allclose(out1, torch.zeros(5, dtype=dtype))
+
+
+def test_abs_wick_coefs():
+    def dn(fn, n):
+        g = fn
+        for _ in range(n):
+            g = torch.func.grad(g)
+        return g
+
+    for mu, sigma in ((-1.0, 0.7), (0.0, 1.0), (1.5, 1.3)):
+        var = sigma**2
+        for p in (2, 4):
+            for k in range(5):
+                got = abs_wick_coef(mu, var, k, p)
+                ref = hermgauss_wick_coef(torch.abs, mu, var, k, p, deg=40, float64=True)
+                assert torch.allclose(got, ref, atol=1e-10, rtol=1e-10)
+        for p in (1, 3):
+            for k in range(1, 5):
+                exp = dn(lambda h: abs_wick_coef(mu + h, var, 0, p), k)(torch.tensor(0.0))
+                got = abs_wick_coef(mu, var, k, p)
+                assert torch.allclose(got, exp, atol=1e-10, rtol=1e-10)

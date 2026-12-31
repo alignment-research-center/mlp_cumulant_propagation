@@ -175,7 +175,7 @@ class EinsumCond:
             parts_coefs: A zip of the argument partitions to include and the coefficient for each in the einsum.
         """
         self.einsum_cond = einsum_cond
-        self.parts_coefs = parts_coefs
+        self.parts_coefs = tuple(parts_coefs) if parts_coefs is not None else None
 
     def yield_parts(
         self,
@@ -267,8 +267,9 @@ class EinsumCond:
                         yield ps, coef
 
         else:
-            for ps, coef in self.parts:
-                assert aritys is None or [sum(p) for p in ps] == list(aritys), (
+            assert self.parts_coefs is not None, "Must provide either einsum_cond or parts_coefs."
+            for ps, coef in self.parts_coefs:
+                assert aritys is None or [sum(len(block) for block in p) for p in ps] == list(aritys), (
                     "Parts do not match specified aritys."
                 )
                 yield ps, coef
@@ -295,7 +296,8 @@ class EinsumCond:
         if self.einsum_cond is not None:
             return self.einsum_cond(parts)
         else:
-            return parts in self.parts
+            assert self.parts_coefs is not None, "Must provide either einsum_cond or parts_coefs."
+            return any(ps == parts for ps, _ in self.parts_coefs)
 
 
 trivial_einsum_cond = EinsumCond(einsum_cond=lambda parts: True)
