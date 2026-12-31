@@ -424,3 +424,18 @@ def test_upslice():
         expected = diagslice(A, part)
         computed = diagslice(ds_A, part)
         assert torch.allclose(computed, expected)
+
+def test_einsum_cond_parts_coefs():
+    p_diag = ((0, 1),)
+    p_off = ((0,), (1,))
+    cond = EinsumCond(parts_coefs=zip([(p_diag, p_diag)], [1.0]))
+    assert list(cond.yield_parts(aritys=(2, 2))) == [((p_diag, p_diag), 1.0)]
+    assert list(cond.yield_parts(aritys=(2, 2))) == [((p_diag, p_diag), 1.0)]
+    assert cond((p_diag, p_diag))
+    assert not cond((p_off, p_diag))
+
+    A = torch.randn(4, 4)
+    A = (A + A.T) / 2
+    dsA = DSTensor.from_tensor(A)
+    ds_diag = DSTensor.einsum(dsA, "i j -> i j", ein_cond=cond)
+    assert torch.allclose(ds_diag.slices[(2,)], dsA.slices[(2,)])

@@ -130,7 +130,14 @@ def sgn_wick_coef(mean: Float[Tensor, 'n'], var: Float[Tensor, 'n'], k: int, p: 
     """
     if p % 2 == 0:
         # sgn(z)^{2m} = 1 a.e., so E[∂^k 1] = 1 if k=0, else 0.
-        return torch.as_tensor(1.0 if k == 0 else 0.0)
+        device = var.device if isinstance(var, Tensor) else (mean.device if isinstance(mean, Tensor) else None)
+        mean_t, var_t = torch.broadcast_tensors(
+            torch.as_tensor(mean, device=device), torch.as_tensor(var, device=device)
+        )
+        dtype = torch.result_type(mean_t, var_t)
+        if not dtype.is_floating_point:
+            dtype = torch.get_default_dtype()
+        return torch.full_like(mean_t, 1.0 if k == 0 else 0.0, dtype=dtype)
     # Use that sgn = 2*∂ReLU - 1
     if k == 0:
         return 2 * relu_wick_coef(mean, var, 1) - 1
@@ -206,8 +213,22 @@ gelu_wick_coef = partial(hermgauss_wick_coef, torch.nn.functional.gelu)
 tanh_wick_coef = partial(hermgauss_wick_coef, torch.tanh)
 
 
+def abs_wick_coef(
+    mean: Float[Tensor, "n"], var: Float[Tensor, "n"], k: int, p: int = 1
+) -> Float[Tensor, "n"]:
+    """
+    Computes E[∂^k |Z|^p] for Z ~ N(mean, var).
+    Uses |z|^p = ReLU(z)^p + ReLU(-z)^p, so
+        E[∂^k |Z|^p] = E[∂^k ReLU(Z)^p] + (-1)^k E[∂^k ReLU(-Z)^p].
+    """
+    device = var.device if isinstance(var, Tensor) else (mean.device if isinstance(mean, Tensor) else None)
+    mean = torch.as_tensor(mean, device=device)
+    return relu_wick_coef(mean, var, k, p) + (-1) ** k * relu_wick_coef(-mean, var, k, p)
+
+
 WICK_COEF_D = {
     "relu": relu_wick_coef,
+    "abs": abs_wick_coef,
     "heaviside": heaviside_wick_coef,
     "sgn": sgn_wick_coef,
     "square": partial(poly_wick_coef, Polynomial([0, 0, 1])),

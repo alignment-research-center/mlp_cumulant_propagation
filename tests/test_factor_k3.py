@@ -148,3 +148,14 @@ def test_factored_kprop(kind, use_avg_metric, use_pK):
                 KF[d].to_tensor(),
                 atol=1e-5
             )
+
+
+def test_contract_W_rectangular():
+    n_in, n_out, r = 6, 4, 3
+    factors = tuple(torch.randn(n_in, r) for _ in range(3))
+    FT = FactoredTensor(n_in, 3, factors)
+    W = torch.randn(n_out, n_in)
+    FT_W = FT.contract_W(W)
+    assert FT_W.n == n_out
+    assert FT_W.repeated.n == n_out
+    assert torch.allclose(FT_W.to_tensor(), contract_W_basic(FT.to_tensor(), W))
